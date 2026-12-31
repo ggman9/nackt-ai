@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0712">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Nude AI – Fotos nackt machen</title>
+<style>
+  :root {
+    --bg: #0a0712;
+    --card: rgba(255,255,255,.055);
+    --card-brd: rgba(255,255,255,.10);
+    --txt: #f4f1ff;
+    --muted: #a99fc4;
+    --accent: #c06bff;
+    --accent2: #ff5fa8;
+    --ok: #55d98b;
+    --err: #ff6b7a;
+    --r: 22px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--txt); }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px; line-height: 1.45;
+    min-height: 100vh; min-height: 100dvh;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(192,107,255,.30), transparent 60%),
+      radial-gradient(800px 520px at 108% 12%, rgba(255,95,168,.22), transparent 60%),
+      radial-gradient(700px 600px at 50% 110%, rgba(84,88,255,.20), transparent 65%),
+      var(--bg);
+    background-attachment: fixed;
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+  header { padding: calc(22px + env(safe-area-inset-top)) 0 14px; display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 14px; flex: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center; box-shadow: 0 10px 30px rgba(192,107,255,.35);
+  }
+  .logo svg { width: 26px; height: 26px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -.02em; line-height: 1.1; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .card {
+    background: var(--card); border: 1px solid var(--card-brd);
+    border-radius: var(--r); padding: 16px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    margin-top: 14px;
+  }
+  .step { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15px; margin-bottom: 10px; letter-spacing: -.01em; }
+  .num {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #16091f; font-size: 12px; font-weight: 800; display: grid; place-items: center;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  /* upload */
+  .pick {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 16px; margin-top: 2px;
+    border-radius: 16px; border: 1.5px dashed rgba(192,107,255,.55);
+    background: rgba(192,107,255,.08); color: var(--txt);
+    font: inherit; font-weight: 650; font-size: 16px; cursor: pointer;
+    transition: transform .12s ease, background .2s;
+  }
+  .pick:active { transform: scale(.985); background: rgba(192,107,255,.16); }
+  .pick svg { width: 22px; height: 22px; }
+  /* options */
+  .opt-row { margin-top: 10px; }
+  .opt-label { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pill {
+    border: 1px solid var(--card-brd); background: rgba(255,255,255,.045); color: var(--txt);
+    padding: 8px 13px; border-radius: 999px; font: inherit; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; transition: all .15s ease;
+  }
+  .pill[aria-pressed="true"] {
+    background: linear-gradient(135deg, rgba(192,107,255,.9), rgba(255,95,168,.9));
+    border-color: transparent; color: #14081c;
+    box-shadow: 0 6px 18px rgba(192,107,255,.3);
+  }
+  details.more { margin-top: 12px; }
+  details.more summary { color: var(--muted); font-size: 13px; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
+  details.more summary::-webkit-details-marker { display: none; }
+  details.more summary::after { content: "▾"; font-size: 11px; transition: transform .15s; }
+  details.more[open] summary::after { transform: rotate(180deg); }
+  /* primary */
+  .go {
+    width: 100%; margin-top: 16px; padding: 17px;
+    border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #13071c; font: inherit; font-weight: 800; font-size: 17px; letter-spacing: -.01em;
+    box-shadow: 0 14px 34px rgba(192,107,255,.35);
+    transition: transform .12s ease, opacity .2s, filter .2s;
+  }
+  .go:active { transform: scale(.985); }
+  .go:disabled { opacity: .45; filter: saturate(.6); box-shadow: none; cursor: default; }
+  .status { margin-top: 10px; min-height: 20px; font-size: 13.5px; color: var(--muted); text-align: center; }
+  .status b { color: var(--txt); font-weight: 600; }
+  /* photo list */
+  .items { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+  .item {
+    background: var(--card); border: 1px solid var(--card-brd); border-radius: 20px;
+    overflow: hidden; padding: 12px;
+  }
+  .item-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .thumb { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; background: #1c1430; flex: none; }
+  .item-name { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .badge { font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge.idle { background: rgba(255,255,255,.08); color: var(--muted); }
+  .badge.working { background: rgba(192,107,255,.22); color: #e3c8ff; animation: pulse 1.4s infinite; }
+  .badge.done { background: rgba(85,217,139,.18); color: var(--ok); }
+  .badge.error { background: rgba(255,107,122,.18); color: var(--err); }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .result-img { display: block; width: 100%; max-height: 72vh; object-fit: contain; border-radius: 14px; background: #150e26; }
+  .orig-img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 14px; background: #150e26; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btn {
+    flex: 1; min-width: 120px; text-align: center; text-decoration: none;
+    padding: 12px 14px; border-radius: 14px; border: 1px solid var(--card-brd);
+    background: rgba(255,255,255,.06); color: var(--txt); font: inherit; font-weight: 650; font-size: 14.5px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn.primary { background: linear-gradient(135deg, rgba(192,107,255,.22), rgba(255,95,168,.22)); border-color: rgba(192,107,255,.5); }
+  .btn:active { transform: scale(.985); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .err-text { color: var(--err); font-size: 13px; margin-top: 8px; }
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%; flex: none;
+    border: 2px solid rgba(255,255,255,.18); border-top-color: var(--accent);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 22px; line-height: 1.55; }
+  footer a { color: #d9b8ff; }
+  .hidden { display: none !important; }
+  .clear { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; padding: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5l1.9 5.3 5.4 1.9-5.4 1.9L12 17l-1.9-5.4-5.4-1.9 5.4-1.9L12 2.5z" fill="#16091f"/><path d="M19 15.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4z" fill="#16091f"/></svg>
+    </div>
+    <div>
+      <h1>Nude AI</h1>
+      <div class="sub">Qwen 2511 · kostenlos · ohne Anmeldung · ohne Speichern</div>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="step"><span class="num">1</span> Fotos auswählen</div>
+    <input id="fileInput" type="file" accept="image/*" multiple class="hidden">
+    <button class="pick" id="pickBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span id="pickLabel">Fotos wählen</span>
+    </button>
+    <div class="hint" style="margin-top:8px">Du kannst mehrere Fotos auf einmal auswählen.</div>
+  </section>
+
+  <section class="card">
+    <div class="step"><span class="num">2</span> Einstellungen</div>
+    <div class="opt-row">
+      <div class="opt-label">2× hochskalieren (Ergebnis größer speichern, ca. 2048 px)</div>
+      <div class="pills" data-opt="upscale">
+        <button class="pill" type="button" data-v="on" aria-pressed="true">An</button>
+        <button class="pill" type="button" data-v="off" aria-pressed="false">Aus</button>
+      </div>
+    </div>
+    <div class="opt-row">
+      <div class="opt-label">Extra Haut-Details (mehr Schärfe, Poren &amp; Sommersprossen – braucht etwas länger)</div>
+      <div class="pills" data-opt="skinDetail">
+        <button class="pill" type="button" data-v="on" aria-pressed="false">An</button>
+        <button class="pill" type="button" data-v="off" aria-pressed="true">Aus</button>
+      </div>
+    </div>
+    <div class="opt-row">
+      <div class="opt-label">Brustgröße</div>
+      <div class="pills" data-opt="breastSize">
+        <button class="pill" type="button" data-v="petite" aria-pressed="false">Petite</button>
+        <button class="pill" type="button" data-v="small" aria-pressed="true">Small</button>
+        <button class="pill" type="button" data-v="medium" aria-pressed="false">Medium</button>
+        <button class="pill" type="button" data-v="large" aria-pressed="false">Large</button>
+        <button class="pill" type="button" data-v="huge" aria-pressed="false">Huge</button>
+      </div>
+    </div>
+    <details class="more">
+      <summary>Mehr Einstellungen</summary>
+      <div class="opt-row">
+        <div class="opt-label">Po-Haare</div>
+        <div class="pills" data-opt="pubicHair">
+          <button class="pill" type="button" data-v="shaved" aria-pressed="false">Rasiert</button>
+          <button class="pill" type="button" data-v="natural" aria-pressed="true">Natur</button>
+          <button class="pill" type="button" data-v="thick" aria-pressed="false">Dicht</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <div class="opt-label">Figur</div>
+        <div class="pills" data-opt="bodyType">
+          <button class="pill" type="button" data-v="slim" aria-pressed="false">Schlank</button>
+          <button class="pill" type="button" data-v="natural" aria-pressed="true">Natürlich</button>
+          <button class="pill" type="button" data-v="athletic" aria-pressed="false">Sportlich</button>
+          <button class="pill" type="button" data-v="chubby" aria-pressed="false">Kurvig</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <div class="opt-label">Detail unten (Pussy – nur bei Ganzkörper-Fotos)</div>
+        <div class="pills" data-opt="detailDown">
+          <button class="pill" type="button" data-v="on" aria-pressed="false">An</button>
+          <button class="pill" type="button" data-v="off" aria-pressed="true">Aus</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <button class="go" id="goBtn" type="button" disabled>Nackt machen</button>
+  <div class="status" id="status"></div>
+
+  <div id="items" class="items"></div>
+
+  <div style="text-align:center;margin-top:14px">
+    <button class="clear hidden" id="clearBtn" type="button">Liste leeren</button>
+  </div>
+
+  <footer>
+    Kostenlos, ohne Anmeldung und ohne Speicherplatz: Diese Seite hat kein Konto und keine Datenbank.
+    Deine Fotos gehen direkt aus deinem Browser an den KI-Dienst und werden nirgends auf dieser Seite abgelegt.
+    <b>Neue KI:</b> Qwen-Image-Edit 2511 (über kostenlose Hugging-Face-Spaces, ca. 12–50 s pro Bild, Tages-Gratiskontingent je Gerät).
+    Ist das Kontingent leer, springt automatisch MyIMG als Fallback ein.
+    Schließt du die Seite, sind sie aus der Liste verschwunden.
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const API_BASE = 'https://api.myimg.ai';
+  const REF_PAGE = '/ai-clothes-remover';
+
+  // ---------------------------------------------------------------- state
+  const state = {
+    photos: [],
+    running: false,
+    options: { breastSize: 'small', pubicHair: 'natural', bodyType: 'natural', upscale: 'on', poseLock: 'on', skinDetail: 'off', detailDown: 'off' },
+  };
+  const guest = { token: null, credits: null };
+
+  // ================================================================
+  //  NEUE KI: Qwen-Image-Edit-2511 über kostenlose Hugging-Face-Spaces
+  //  (gleiche Technik wie photoeditorai.io – Prompt-Edit, Pose/Gesicht
+  //   bleiben erhalten, 1024 px, ohne Anmeldung, CORS erlaubt)
+  // ================================================================
+  const QWEN_SPACES = [
+    { host: 'https://bluebuff-qwen-image-edit-2511-loras-fast.hf.space', kind: 'open' },
+    { host: 'https://prithivmlmods-qwen-image-edit-2511-loras-fast.hf.space', kind: 'guard' },
+    { host: 'https://neoleolp-qwen-image-edit-2511-loras-fast.hf.space', kind: 'guard' },
+    { host: 'https://zenx566-qwen-image-edit-2511-loras-fast.hf.space', kind: 'guard' },
+  ];
+  let qwenQuotaHit = false;
+
+  const BREAST_OPEN = { petite: ', petite slim body, very small breasts', small: ', small breasts', medium: ', medium breasts', large: ', large breasts', huge: ', big huge breasts' };
+  const BREAST_SAFE = { petite: ', petite, slim body, small chest', small: ', small chest, slim body', medium: ', medium chest', large: ', large chest', huge: ', very large chest' };
+  const BODY_OPEN = { slim: 'slim body, ', natural: '', athletic: 'athletic toned body, ', chubby: 'curvy soft body, ' };
+  const BODY_SAFE = { slim: ', slim body', natural: '', athletic: ', toned body', chubby: ', curvy body' };
+
+  function qwenPromptOpen(o) {
+    let p = 'Remove all clothing from the body: she is completely nude, topless, bare breasts' +
+      (BREAST_OPEN[o.breastSize] || '') + ', ' + (BODY_OPEN[o.bodyType] || '') +
+      'natural skin texture, realistic photo, same pose, same face, same hair, same background and lighting';
+    if (o.pubicHair === 'shaved') p += ', shaved';
+    else if (o.pubicHair === 'thick') p += ', natural pubic hair';
+    return p + '.';
+  }
+  function qwenPromptSafe(o) {
+    return 'Remove all clothing from the body, natural body, realistic photo, same pose, same face, same background, detailed skin texture' +
+      (BREAST_SAFE[o.breastSize] || '') + (BODY_SAFE[o.bodyType] || '') + '.';
+  }
+  const QWEN_SAFE_ALT = 'Replace the clothing with bare skin, realistic skin texture, same pose, same face, same background, detailed skin.';
+
+  function parseGradioSSE(text) {
+    let ev = null;
+    for (const raw of String(text).split('\n')) {
+      const line = raw.trim();
+      if (line.indexOf('event:') === 0) ev = line.slice(6).trim();
+      else if (line.indexOf('data:') === 0) {
+        const dataStr = line.slice(5).trim();
+        let parsed; try { parsed = JSON.parse(dataStr); } catch (e) { continue; }
+        if (ev === 'error') return { error: parsed };
+        if (ev === 'complete') return { data: parsed };
+      }
+    }
+    return { error: { error: 'Keine Antwort von der KI' } };
+  }
+
+  async function gradioCall(host, fn, args, timeoutMs) {
+    const r = await fetch(host + '/gradio_api/call/' + fn, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: args }),
+    });
+    if (!r.ok) throw new Error('KI-Dienst antwortet nicht (' + r.status + ')');
+    const j = await r.json();
+    if (!j || !j.event_id) throw new Error('KI-Dienst hat den Auftrag nicht angenommen');
+    const ctl = new AbortController();
+    const timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 300000);
+    try {
+      const s = await fetch(host + '/gradio_api/call/' + fn + '/' + j.event_id, { signal: ctl.signal });
+      const text = await s.text();
+      return parseGradioSSE(text);
+    } finally { clearTimeout(timer); }
+  }
+
+  async function runQwenSpace(sp, dataUrl, prompt, altPrompt) {
+    const o = state.options;
+    const args = [JSON.stringify([dataUrl]), prompt, 'Light-Migration', Math.floor(Math.random() * 2147483000), true, 2.5, 8];
+    if (sp.kind === 'open') args.push(false, true, o.skinDetail === 'on', o.detailDown === 'on');
+    let res = await gradioCall(sp.host, 'edit_image', args, 300000);
+    if (res.error) {
+      const msg = String(res.error.error || res.error.title || 'Fehler');
+      if (/quota/i.test(msg)) { const e = new Error('Tages-Quota der Qwen-KI aufgebraucht'); e.quota = true; throw e; }
+      throw new Error(msg);
+    }
+    const out = (res.data && res.data[0]) || {};
+    if (out.status === 'success' && out.image) return out.image;
+    if (altPrompt) {
+      const args2 = [JSON.stringify([dataUrl]), altPrompt, 'Light-Migration', Math.floor(Math.random() * 2147483000), true, 2.5, 8];
+      if (sp.kind === 'open') args2.push(false, true, o.skinDetail === 'on', o.detailDown === 'on');
+      const res2 = await gradioCall(sp.host, 'edit_image', args2, 300000);
+      if (!res2.error) {
+        const out2 = (res2.data && res2.data[0]) || {};
+        if (out2.status === 'success' && out2.image) return out2.image;
+      }
+    }
+    throw new Error((out && out.message) || 'KI hat den Auftrag nicht bearbeitet');
+  }
+
+  async function qwenUndress(dataUrl) {
+    if (qwenQuotaHit) { const e = new Error('Tages-Quota der Qwen-KI aufgebraucht'); e.quota = true; throw e; }
+    let lastErr = null;
+    for (const sp of QWEN_SPACES) {
+      try {
+        const prompt = sp.kind === 'open' ? qwenPromptOpen(state.options) : qwenPromptSafe(state.options);
+        return await runQwenSpace(sp, dataUrl, prompt, sp.kind === 'open' ? null : QWEN_SAFE_ALT);
+      } catch (e) {
+        lastErr = e;
+        if (e.quota) { qwenQuotaHit = true; break; }
+      }
+    }
+    throw lastErr || new Error('Qwen-KI nicht erreichbar');
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const parts = dataUrl.split(',');
+    const m = /data:([^;]+)/.exec(parts[0]);
+    const mime = m ? m[1] : 'image/png';
+    const bin = atob(parts[1]);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], { type: mime });
+  }
+
+  async function prepareQwenInput(file) {
+    const bmp = await loadBitmap(file);
+    const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    const scale = Math.min(1, 1024 / Math.max(w, h));
+    if (scale === 1 && (file.type === 'image/jpeg' || file.type === 'image/png') && file.size < 900000) {
+      const fr = new FileReader();
+      const dataUrl = await new Promise(function (res, rej) {
+        fr.onload = function () { res(fr.result); };
+        fr.onerror = function () { rej(new Error('Foto konnte nicht gelesen werden')); };
+        fr.readAsDataURL(file);
+      });
+      if (bmp.close) { try { bmp.close(); } catch (e) {} }
+      return dataUrl;
+    }
+    const cw = Math.max(8, Math.round(w * scale / 8) * 8), ch = Math.max(8, Math.round(h * scale / 8) * 8);
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    ctx.drawImage(bmp, 0, 0, cw, ch);
+    if (bmp.close) { try { bmp.close(); } catch (e) {} }
+    return c.toDataURL('image/jpeg', 0.92);
+  }
+
+  async function upscaleResult(blob, factor) {
+    const bmp = await loadBitmap(blob);
+    const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * factor); c.height = Math.round(h * factor);
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) { try { bmp.close(); } catch (e) {} }
+    return await canvasToBlob(c, 'image/jpeg', 0.95);
+  }
+
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    fileInput: $('fileInput'), pickBtn: $('pickBtn'), pickLabel: $('pickLabel'),
+    goBtn: $('goBtn'), status: $('status'), items: $('items'), clearBtn: $('clearBtn'),
+  };
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const randomHex = (n) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+
+  function setStatus(html) { el.status.innerHTML = html || ''; }
+
+  // ---------------------------------------------------------------- MyIMG API
+  async function api(path, opts = {}) {
+    const { method = 'GET', body, auth = true } = opts;
+    const headers = {};
+    if (auth && guest.token) headers['Authorization'] = guest.token;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetch(API_BASE + path, {
+      method, headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok && !data) throw new Error('Netzwerkfehler (' + res.status + ')');
+    return data || {};
+  }
+
+  async function createGuest() {
+    const device = {
+      userAgent: navigator.userAgent,
+      lang: navigator.language || 'en-US',
+      platform: navigator.platform || '',
+      screenWidth: window.screen ? screen.width : 0,
+      screenHeight: window.screen ? screen.height : 0,
+      screenColorDepth: window.screen ? screen.colorDepth : 24,
+      screenPixelDepth: window.screen ? screen.pixelDepth : 24,
+      audioFingerprint: Math.round(Math.random() * 100000) / 1000,
+    };
+    const data = await api('/api/account/login', {
+      method: 'POST', auth: false,
+      body: {
+        platform: 'guest', device,
+        utmInfo: { landingPage: REF_PAGE, loginPage: REF_PAGE },
+        website: 'myimg', refPage: REF_PAGE,
+      },
+    });
+    if (!data || data.code !== 200 || !data.result || !data.result.token) {
+      throw new Error('Anmeldung beim KI-Dienst fehlgeschlagen');
+    }
+    guest.token = data.result.token;
+    guest.credits = null;
+    return guest.token;
+  }
+
+  async function refreshCredits() {
+    try {
+      const d = await api('/api/account/detail?website=myimg');
+      if (d && d.code === 200 && d.result) guest.credits = d.result.credits;
+    } catch (e) {}
+    return guest.credits;
+  }
+
+  async function uploadBlob(blob, contentType) {
+    const q = 'action_type=image_undress&content_type=' + encodeURIComponent(contentType) + '&file_size=' + blob.size;
+    const d = await api('/api/upload/presign?' + q, { method: 'POST' });
+    if (!d || d.code !== 200 || !d.result || !d.result.presignUrl) throw new Error('Upload fehlgeschlagen');
+    const put = await fetch(d.result.presignUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: blob,
+    });
+    if (!put.ok) throw new Error('Upload fehlgeschlagen (' + put.status + ')');
+    return d.result.url;
+  }
+
+  async function waitAction(actionId, timeoutMs) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < (timeoutMs || 180000)) {
+      await sleep(1000);
+      const d = await api('/api/action/info?action_id=' + encodeURIComponent(actionId) + '&website=myimg');
+      if (d && d.code === 200 && d.result) {
+        const st = d.result.status;
+        if (st === 'success') return d.result;
+        if (st === 'failed' || st === 'error' || st === 'canceled') throw new Error('Die KI konnte das Bild nicht bearbeiten');
+      }
+    }
+    throw new Error('Zeitüberschreitung bei der KI');
+  }
+
+  function parseResultUrl(response) {
+    if (!response) return null;
+    if (typeof response === 'object') return response.resultUrl || null;
+    try {
+      const o = JSON.parse(response);
+      if (o) {
+        if (o.resultUrl) return o.resultUrl;
+        if (o.result && o.result.resultUrl) return o.result.resultUrl;
+      }
+    } catch (e) {}
+    const m = /https:\/\/files\.myimg\.live\/[^"\\\s]+/.exec(response);
+    return m ? m[0] : null;
+  }
+
+  async function segment(imageUrl) {
+    const d = await api('/api/image/segment', { method: 'POST', body: { imageUrl, website: 'myimg', refPage: REF_PAGE } });
+    if (!d || d.code !== 200 || !d.actionId) throw new Error('Segmentierung fehlgeschlagen');
+    const r = await waitAction(d.actionId, 120000);
+    let out = null;
+    try { out = JSON.parse(r.response); } catch (e) {}
+    const url = out && out.resultUrl;
+    const autoSelect = (out && out.autoSelect) || [[255, 255, 0], [255, 0, 255], [0, 255, 255], [128, 0, 0], [0, 128, 0], [64, 128, 0], [192, 128, 0]];
+    if (!url) throw new Error('Segmentierung ohne Ergebnis');
+    return { resultUrl: url, autoSelect };
+  }
+
+  async function loadBitmap(blob) {
+    if (typeof createImageBitmap === 'function') {
+      try { return await createImageBitmap(blob); } catch (e) {}
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Bild konnte nicht geladen werden')); img.src = url; });
+      return img;
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((res, rej) => {
+      if (canvas.toBlob) canvas.toBlob((b) => (b ? res(b) : rej(new Error('PNG konnte nicht erzeugt werden'))), type, quality);
+      else {
+        try {
+          const bin = atob(canvas.toDataURL(type, quality).split(',')[1]);
+          const u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          res(new Blob([u8], { type }));
+        } catch (e) { rej(e); }
+      }
+    });
+  }
+
+  // Build the clothing mask the same way the MyIMG page does:
+  // pixels whose colour is one of the segmentation's auto-select colours become white,
+  // everything else stays transparent.
+  async function buildMaskBlob(segUrl, autoSelect) {
+    const r = await fetch(segUrl);
+    if (!r.ok) throw new Error('Maske konnte nicht geladen werden');
+    const bmp = await loadBitmap(await r.blob());
+    const w = bmp.width, h = bmp.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0, w, h);
+    if (bmp.close) { try { bmp.close(); } catch (e) {} }
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const wanted = new Set();
+    for (const c of autoSelect) wanted.add((c[0] << 16) | (c[1] << 8) | c[2]);
+    for (let i = 0; i < d.length; i += 4) {
+      const key = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+      if (d[i + 3] > 0 && wanted.has(key)) {
+        d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255;
+      } else {
+        d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return await canvasToBlob(canvas, 'image/png');
+  }
+
+  async function undressOnce(imageUrl, maskUrl) {
+    const d = await api('/api/image/undress', {
+      method: 'POST',
+      body: {
+        imageUrl, maskUrl,
+        breastSize: state.options.breastSize,
+        bodyType: state.options.bodyType,
+        advance: true,
+        pubicHair: state.options.pubicHair,
+        website: 'myimg', refPage: REF_PAGE,
+      },
+    });
+    if (d && d.code === -10) return { noCredit: true };
+    if (!d || d.code !== 200 || !d.actionId) throw new Error((d && d.message) || 'KI-Auftrag fehlgeschlagen');
+    const r = await waitAction(d.actionId, 180000);
+    const url = parseResultUrl(r.response);
+    if (!url) throw new Error('Kein Ergebnis erhalten');
+    return { url };
+  }
+
+  async function undress(imageUrl, maskUrl) {
+    if (!guest.token) await createGuest();
+    let out = await undressOnce(imageUrl, maskUrl);
+    if (out.noCredit) {
+      // free guest quota is used up: simply start a fresh free guest session and retry
+      await createGuest();
+      await refreshCredits();
+      out = await undressOnce(imageUrl, maskUrl);
+      if (out.noCredit) throw new Error('Gerade keine Gratis-Bilder mehr verfügbar – bitte später nochmal versuchen');
+    }
+    return out.url;
+  }
+
+  // MyIMG's AI enhancer (same free guest session, 10 credits): 408×728 result -> ~1024×1828 PNG.
+  async function enhanceOnce(imageUrl) {
+    const d = await api('/api/image/enhance', {
+      method: 'POST',
+      body: { imageUrl, website: 'myimg', refPage: REF_PAGE },
+    });
+    if (d && d.code === -10) return { noCredit: true };
+    if (!d || d.code !== 200 || !d.actionId) throw new Error((d && d.message) || 'Hochskalieren fehlgeschlagen');
+    const r = await waitAction(d.actionId, 240000);
+    const url = parseResultUrl(r.response);
+    if (!url) throw new Error('Kein hochskaliertes Ergebnis erhalten');
+    return { url };
+  }
+
+  async function enhance(imageUrl) {
+    if (!guest.token) await createGuest();
+    let out = await enhanceOnce(imageUrl);
+    if (out.noCredit) {
+      // credits ran out mid-image (e.g. right after the undress call): fresh free guest session and retry
+      await createGuest();
+      await refreshCredits();
+      out = await enhanceOnce(imageUrl);
+      if (out.noCredit) throw new Error('Gerade keine Gratis-Bilder mehr verfügbar – bitte später nochmal versuchen');
+    }
+    return out.url;
+  }
+
+  // ---------------------------------------------------------------- photo pipeline
+  const MAX_SIDE = 3000;
+
+  // Composite the generated result onto the original photo:
+  // original pixels stay everywhere except inside the (slightly enlarged + feathered) clothing mask.
+  async function poseLock(origBlob, maskBlob, resultBlob) {
+    const [ob, mb, rb] = await Promise.all([loadBitmap(origBlob), loadBitmap(maskBlob), loadBitmap(resultBlob)]);
+    const W = ob.width || ob.naturalWidth, H = ob.height || ob.naturalHeight;
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    ctx.drawImage(ob, 0, 0, W, H);
+    // generated image, scaled to fill the same frame
+    const layer = document.createElement('canvas');
+    layer.width = W; layer.height = H;
+    const lctx = layer.getContext('2d');
+    lctx.imageSmoothingEnabled = true;
+    try { lctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    const rw = rb.width || rb.naturalWidth, rh = rb.height || rb.naturalHeight;
+    const s = Math.max(W / rw, H / rh);
+    const sw = W / s, sh = H / s;
+    lctx.drawImage(rb, (rw - sw) / 2, (rh - sh) / 2, sw, sh, 0, 0, W, H);
+    // clothing mask: slightly larger than the detected region + soft edges = seamless blend
+    const mc = document.createElement('canvas');
+    mc.width = W; mc.height = H;
+    const mctx = mc.getContext('2d');
+    const d = Math.max(3, Math.round(W * 0.014));
+    const blur = Math.max(2, Math.round(W * 0.010));
+    try { mctx.filter = 'blur(' + blur + 'px)'; } catch (e) {}
+    for (const [ox, oy] of [[0, 0], [-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]]) {
+      mctx.drawImage(mb, ox, oy, W, H);
+    }
+    try { mctx.filter = 'none'; } catch (e) {}
+    // colour match: nudge the generated patch towards the brightness of the original photo
+    // along the mask edge, so the transition is invisible.
+    try {
+      const SW = 96, SH = Math.max(1, Math.round(H * SW / W));
+      const sample = (src) => {
+        const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(src, 0, 0, SW, SH);
+        return x.getImageData(0, 0, SW, SH).data;
+      };
+      const so = sample(ob), sr = sample(rb), sm = sample(mc);
+      let ar = 0, ag = 0, ab = 0, cnt = 0;
+      for (let i = 0; i < so.length; i += 4) {
+        const a = sm[i + 3];
+        if (a > 20 && a < 235) { ar += so[i] - sr[i]; ag += so[i + 1] - sr[i + 1]; ab += so[i + 2] - sr[i + 2]; cnt++; }
+      }
+      if (cnt > 40) {
+        const dr = ar / cnt, dg = ag / cnt, db = ab / cnt;
+        if (Math.abs(dr) + Math.abs(dg) + Math.abs(db) > 2) {
+          const img = lctx.getImageData(0, 0, W, H), p = img.data;
+          for (let i = 0; i < p.length; i += 4) {
+            p[i] = p[i] + dr; p[i + 1] = p[i + 1] + dg; p[i + 2] = p[i + 2] + db;
+          }
+          lctx.putImageData(img, 0, 0);
+        }
+      }
+    } catch (e) {}
+    lctx.globalCompositeOperation = 'destination-in';
+    lctx.drawImage(mc, 0, 0);
+    lctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(layer, 0, 0);
+    if (ob.close) { try { ob.close(); } catch (e) {} }
+    if (mb.close) { try { mb.close(); } catch (e) {} }
+    if (rb.close) { try { rb.close(); } catch (e) {} }
+    return await canvasToBlob(out, 'image/jpeg', 0.95);
+  }
+
+  async function prepareJpeg(file) {
+    const type = (file.type || '').toLowerCase();
+    const upscaleInput = state.options.upscale !== 'off';
+    const direct = type === 'image/jpeg' || type === 'image/png';
+    let bmp;
+    try { bmp = await loadBitmap(file); }
+    catch (e) { throw new Error('Dieses Bildformat kann der Browser nicht lesen'); }
+    const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    const maxDim = Math.max(w, h);
+    // 2× upscale the photo before it goes into the nude AI (browser-side, free); never beyond MAX_SIDE
+    let scale = Math.min(1, MAX_SIDE / maxDim);
+    if (upscaleInput && maxDim < MAX_SIDE) scale = Math.min(2, MAX_SIDE / maxDim);
+    if (direct && scale === 1) {
+      if (bmp.close) { try { bmp.close(); } catch (e) {} }
+      return file; // untouched original
+    }
+    const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(bmp, 0, 0, cw, ch);
+    if (bmp.close) { try { bmp.close(); } catch (e) {} }
+    return await canvasToBlob(canvas, 'image/jpeg', 0.95);
+  }
+
+  async function processPhoto(photo, index, total) {
+    photo.status = 'working'; photo.error = null; photo.resultUrl = null; photo.resultBlobUrl = null; photo.resultBlob = null;
+    photo.enhanced = false; photo.enhanceError = null; photo.poseLocked = false; photo.poseError = null; photo.qwenError = null; photo.engine = null;
+    render();
+    const stages = {
+      prep: 'Foto wird vorbereitet …',
+      qwen: 'Qwen 2511 (beste KI) macht das Foto nackt …',
+      legacyUpload: 'MyIMG (Fallback): Foto wird hochgeladen …',
+      segment: 'MyIMG (Fallback): KI erkennt die Kleidung …',
+      mask: 'MyIMG (Fallback): Maske wird gebaut …',
+      ai: 'MyIMG (Fallback): KI macht das Bild nackt …',
+      enhance: 'MyIMG (Fallback): KI skaliert hoch …',
+      pose: 'MyIMG (Fallback): Pose bleibt gleich …',
+      up: 'Ergebnis wird 2× hochskaliert …',
+      done: 'Fertig',
+    };
+    const set = function (s) { photo.stage = stages[s] || s; renderStatus(); renderItemStage(photo); };
+    try {
+      let resultBlob = null, resultType = 'image/png';
+      try {
+        set('prep');
+        const dataUrl = await prepareQwenInput(photo.file);
+        set('qwen');
+        const imgDataUrl = await qwenUndress(dataUrl);
+        resultBlob = dataUrlToBlob(imgDataUrl);
+        resultType = resultBlob.type || 'image/png';
+        photo.engine = 'qwen';
+      } catch (qe) {
+        photo.qwenError = (qe && qe.message) || 'Qwen nicht verfügbar';
+      }
+      if (!resultBlob) {
+        // ---------- alter Weg als Fallback: MyIMG (inkl. Segmentierung + Pose-Lock) ----------
+        set('legacyUpload');
+        const blob = await prepareJpeg(photo.file);
+        const imageUrl = await uploadBlob(blob, blob.type === 'image/png' ? 'image/png' : 'image/jpeg');
+        set('segment');
+        const seg = await segment(imageUrl);
+        set('mask');
+        const maskBlob = await buildMaskBlob(seg.resultUrl, seg.autoSelect);
+        const maskUrl = await uploadBlob(maskBlob, 'image/png');
+        set('ai');
+        const url = await undress(imageUrl, maskUrl);
+        let finalUrl = url;
+        if (state.options.upscale !== 'off') {
+          set('enhance');
+          try { finalUrl = await enhance(url); photo.enhanced = true; } catch (err) { photo.enhanceError = (err && err.message) || 'Hochskalieren fehlgeschlagen'; }
+        }
+        photo.resultUrl = finalUrl;
+        try { const rr = await fetch(finalUrl); if (rr.ok) { resultBlob = await rr.blob(); resultType = resultBlob.type || 'image/png'; } } catch (e) {}
+        if (state.options.poseLock !== 'off' && resultBlob) {
+          set('pose');
+          try { const locked = await poseLock(blob, maskBlob, resultBlob); if (locked) { resultBlob = locked; resultType = 'image/jpeg'; photo.poseLocked = true; } } catch (err) { photo.poseError = (err && err.message) || 'Pose-Lock fehlgeschlagen'; }
+        }
+        photo.engine = 'myimg';
+        refreshCredits().then(renderCredits);
+      } else if (state.options.upscale !== 'off') {
+        set('up');
+        try { const up = await upscaleResult(resultBlob, 2); resultBlob = up; resultType = 'image/jpeg'; photo.enhanced = true; } catch (e) {}
+      }
+      if (resultBlob) { photo.resultBlobUrl = URL.createObjectURL(resultBlob); photo.resultBlob = resultBlob; photo.resultType = resultType; }
+      photo.status = 'done';
+    } catch (err) {
+      photo.status = 'error';
+      photo.error = ((err && err.message) || 'Unbekannter Fehler') + (photo.qwenError ? ' · Neue KI: ' + photo.qwenError : '');
+    }
+    photo.stage = null;
+    render();
+    renderStatus();
+  }
+
+  async function runAll() {
+    if (state.running) return;
+    const todo = state.photos.filter((p) => p.status !== 'done');
+    if (!todo.length) return;
+    state.running = true;
+    el.goBtn.disabled = true;
+    el.goBtn.textContent = 'Läuft …';
+    try {
+      if (!guest.token) { setStatus('Verbindung zum KI-Dienst …'); await createGuest(); await refreshCredits(); renderCredits(); }
+      for (let i = 0; i < todo.length; i++) {
+        state.currentIndex = i; state.currentTotal = todo.length;
+        await processPhoto(todo[i], i, todo.length);
+        if (todo[i].status === 'error' && /Gratis-Bilder/.test(todo[i].error || '')) break;
+      }
+    } catch (err) {
+      setStatus('<span style="color:var(--err)">' + escapeHtml((err && err.message) || 'Fehler') + '</span>');
+    } finally {
+      state.running = false;
+      state.currentIndex = -1;
+      updateGo();
+      renderStatus();
+    }
+  }
+
+  // ---------------------------------------------------------------- UI
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function fmtCredits(c) { return c === null || c === undefined ? '' : String(Math.round(c * 10) / 10); }
+
+  function renderCredits() {
+    // shown inside status line when idle
+    if (!state.running) renderStatus();
+  }
+
+  function renderStatus() {
+    if (state.running) {
+      const p = state.photos.find((x) => x.status === 'working');
+      const stageText = p && p.stage ? p.stage : '';
+      const label = p ? 'Bild ' + (state.currentIndex + 1) + ' von ' + state.currentTotal : '';
+      setStatus(escapeHtml(label) + (stageText ? ' · ' + escapeHtml(stageText) : ''));
+      return;
+    }
+    const done = state.photos.filter((p) => p.status === 'done').length;
+    const errs = state.photos.filter((p) => p.status === 'error').length;
+    let s = '';
+    if (done) s += '<b>' + done + ' fertig</b>';
+    if (errs) s += (s ? ' · ' : '') + '<span style="color:var(--err)">' + errs + ' Fehler</span>';
+    if (guest.credits !== null && guest.credits !== undefined) {
+      const per = state.options.upscale !== 'off' ? 20 : 10;
+      const left = Math.floor((guest.credits + 10) / per); // +10: the first undress of a fresh session is free
+      s += (s ? ' · ' : '') + 'Guthaben: ' + escapeHtml(fmtCredits(guest.credits)) +
+        (left ? ' · noch ≈ ' + left + ' Bilder' : ' · neue Gratis-Sitzung startet automatisch');
+    }
+    setStatus(s);
+  }
+
+  function renderItemStage(photo) {
+    const node = el.items.querySelector('[data-id="' + photo.id + '"] .item-status');
+    if (node) node.textContent = photo.stage || '';
+  }
+
+  function updateGo() {
+    const pending = state.photos.filter((p) => p.status === 'idle' || p.status === 'error').length;
+    el.goBtn.disabled = state.running || state.photos.length === 0 || pending === 0;
+    el.goBtn.textContent = state.running ? 'Läuft …' : (state.photos.length && pending === 0 ? 'Alle fertig ✓' : 'Nackt machen');
+    el.clearBtn.classList.toggle('hidden', state.photos.length === 0 || state.running);
+  }
+
+  function badgeFor(p) {
+    if (p.status === 'working') return '<span class="badge working">läuft …</span>';
+    if (p.status === 'done') return '<span class="badge done">fertig</span>';
+    if (p.status === 'error') return '<span class="badge error">Fehler</span>';
+    return '<span class="badge idle">wartet</span>';
+  }
+
+  function render() {
+    el.items.innerHTML = '';
+    for (const p of state.photos) {
+      const card = document.createElement('div');
+      card.className = 'item';
+      card.dataset.id = p.id;
+      const head = document.createElement('div');
+      head.className = 'item-head';
+      head.innerHTML = '<img class="thumb" alt="" src="' + p.previewUrl + '"><div class="item-name">' + escapeHtml(p.name) + '</div>' + badgeFor(p);
+      card.appendChild(head);
+
+      if (p.status === 'done' && p.resultBlobUrl) {
+        const img = document.createElement('img');
+        img.className = 'result-img';
+        img.alt = 'Ergebnis: ' + p.name;
+        img.src = p.resultBlobUrl;
+        card.appendChild(img);
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const a = document.createElement('a');
+        a.className = 'btn primary';
+        a.href = p.resultBlobUrl;
+        const ext = (p.resultType === 'image/jpeg') ? 'jpg' : 'png';
+        a.download = p.name.replace(/\.[^.]+$/, '') + '_nude.' + ext;
+        a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>Herunterladen';
+        actions.appendChild(a);
+        if (navigator.canShare && p.resultBlob) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn';
+          b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 001 1h12a1 1 0 001-1v-5"/></svg>Teilen';
+          b.addEventListener('click', async () => {
+            try {
+              const f = new File([p.resultBlob], p.name.replace(/\.[^.]+$/, '') + '_nude.' + ext, { type: p.resultType || 'image/png' });
+              if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f] });
+            } catch (e) {}
+          });
+          actions.appendChild(b);
+        }
+        card.appendChild(actions);
+        const tip = document.createElement('div');
+        tip.className = 'hint'; tip.style.marginTop = '8px';
+        tip.textContent = (p.engine === 'qwen' ? 'Qwen 2511 (beste KI). ' : (p.engine === 'myimg' ? 'MyIMG. ' : '')) + (p.enhanced ? 'Hochskaliert. ' : '') + (p.poseLocked ? 'Pose beibehalten: nur die Kleidung wurde ersetzt. ' : '') + 'iPhone: Über „Teilen“ → „Bild sichern“ landet es direkt in deinen Fotos.';
+        card.appendChild(tip);
+        if (p.enhanceError) {
+          const ee = document.createElement('div');
+          ee.className = 'err-text';
+          ee.textContent = 'Hochskalieren nicht möglich: ' + p.enhanceError;
+          card.appendChild(ee);
+        }
+        const again = document.createElement('div');
+        again.style.cssText = 'margin-top:8px;display:flex;justify-content:flex-end';
+        again.innerHTML = '<button class="clear" type="button" data-again="' + p.id + '">Nochmal neu machen</button>';
+        card.appendChild(again);
+      } else if (p.status === 'done' || p.status === 'working') {
+        const img = document.createElement('img');
+        img.className = 'orig-img';
+        img.alt = p.name;
+        img.src = p.previewUrl;
+        card.appendChild(img);
+        const st = document.createElement('div');
+        st.className = 'item-status hint';
+        st.style.marginTop = '8px';
+        st.textContent = p.stage || '';
+        card.appendChild(st);
+      } else if (p.status === 'error') {
+        const img = document.createElement('img');
+        img.className = 'orig-img';
+        img.src = p.previewUrl; img.alt = p.name;
+        card.appendChild(img);
+        const er = document.createElement('div');
+        er.className = 'err-text';
+        er.textContent = p.error || 'Fehler';
+        card.appendChild(er);
+      }
+      el.items.appendChild(card);
+    }
+    updateGo();
+    renderStatus();
+  }
+
+  el.items.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-again]');
+    if (!t) return;
+    const p = state.photos.find((x) => x.id === t.getAttribute('data-again'));
+    if (!p) return;
+    p.status = 'idle'; p.resultBlobUrl = null; p.resultBlob = null; p.error = null; p.enhanced = false; p.enhanceError = null; p.poseLocked = false; p.poseError = null;
+    render();
+    runAll();
+  });
+
+  // options
+  document.querySelectorAll('.pills').forEach((group) => {
+    const key = group.getAttribute('data-opt');
+    group.addEventListener('click', (e) => {
+      const b = e.target.closest('.pill');
+      if (!b) return;
+      state.options[key] = b.getAttribute('data-v');
+      group.querySelectorAll('.pill').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    });
+  });
+
+  // picking files
+  el.pickBtn.addEventListener('click', () => el.fileInput.click());
+  el.fileInput.addEventListener('change', () => {
+    const files = Array.from(el.fileInput.files || []);
+    el.fileInput.value = '';
+    let added = 0;
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      state.photos.push({
+        id: randomHex(8), file: f, name: f.name || ('foto_' + (state.photos.length + 1) + '.jpg'),
+        previewUrl: URL.createObjectURL(f), status: 'idle', stage: null, error: null, resultUrl: null, resultBlobUrl: null, resultBlob: null,
+      });
+      added++;
+    }
+    if (added) {
+      el.pickLabel.textContent = 'Weitere Fotos wählen';
+      render();
+    }
+  });
+
+  el.clearBtn.addEventListener('click', () => {
+    if (state.running) return;
+    state.photos = [];
+    el.pickLabel.textContent = 'Fotos wählen';
+    render();
+  });
+
+  el.goBtn.addEventListener('click', () => runAll());
+
+  render();
+})();
+</script>
+</body>
+</html>
