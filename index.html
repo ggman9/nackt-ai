@@ -239,8 +239,8 @@
   <footer>
     Kostenlos, ohne Anmeldung und ohne Speicherplatz: Diese Seite hat kein Konto und keine Datenbank.
     Deine Fotos gehen direkt aus deinem Browser an den KI-Dienst und werden nirgends auf dieser Seite abgelegt.
-    <b>Neue KI:</b> Qwen-Image-Edit 2511 (kostenlose Hugging-Face-Spaces, ca. 12–50 s pro Bild). Gratis-Guthaben: 2 Min/Tag pro Gerät (mit HF-Token 5 Min) – zuerst werden die günstigen 60-s-Spaces genutzt, damit möglichst viele Bilder gehen.
-    Ist das Qwen-Guthaben leer, macht automatisch Qwen-CPU (unbegrenzt, langsamer) weiter; MyIMG bleibt letzter Fallback.
+    <b>Neue KI:</b> Qwen-Image-Edit 2511 (kostenlose Hugging-Face-Spaces, ca. 12–50 s pro Bild). Gratis-Guthaben: 2 Min/Tag pro Gerät, mit eigenem (kostenlosem) Hugging-Face-Token 5 Min/Tag aufs Konto + 2 Min anonym obendrauf. Ein Bild kostet 60 s – zuerst läuft der schnelle 60-s-Space.
+    Ist das Qwen-Guthaben leer, macht automatisch Qwen-CPU (unbegrenzt, dauert ~1–1,5 Std. pro Bild – Bildschirm dabei anlassen) weiter; MyIMG bleibt letzter Fallback.
     Schließt du die Seite, sind sie aus der Liste verschwunden.
   </footer>
 </div>
@@ -269,9 +269,7 @@
   // ZeroGPU-Guthaben wie die 120-s-Spaces (xlarge). cost = Quota-Sekunden pro Bild.
   // api: 'bluebuff' = eigener edit_image-Endpunkt, sonst Standard-Gradio /infer.
   const QWEN_SPACES = [
-    { id: 'linoyts/Qwen-Image-Edit-2511-Fast', host: 'https://linoyts-qwen-image-edit-2511-fast.hf.space', api: 'linoyts', kind: 'open', cost: 60 },
     { id: 'jt65/Qwen-Image-Edit-2511-LoRA-nsfw', host: 'https://jt65-qwen-image-edit-2511-lora-nsfw.hf.space', api: 'jt65', kind: 'open', cost: 60 },
-    { id: 'multimodalart/Qwen-Image-Edit-Fast', host: 'https://multimodalart-qwen-image-edit-fast.hf.space', api: 'mmart', kind: 'open', cost: 60 },
     { id: 'BlueBuff/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://bluebuff-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'open', cost: 120 },
     { id: 'prithivMLmods/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://prithivmlmods-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'guard', cost: 120 },
     { id: 'NeoLeoLP/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://neoleolp-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'guard', cost: 120 },
@@ -283,10 +281,14 @@
   const QWEN_CPU_MODEL = 'Rapid-AIO-v23 Q3 (edit)';
 
   // ZeroGPU-Guthaben: anonym 2 Min/Tag (Reset 24 h nach dem 1. Bild), mit HF-Token 5 Min/Tag.
-  const qwenQuota = { left: null, until: 0, resetIn: null };
+  // Zwei getrennte Töpfe: "token" (Konto) und "anon" (IP) - so bleibt das Anonym-Guthaben nutzbar, wenn das Token-Guthaben leer ist.
+  const quotaBuckets = { token: { left: null, until: 0, resetIn: null }, anon: { left: null, until: 0, resetIn: null } };
+  let authMode = null; // null = automatisch, 'anon' = anonyme Anfrage trotz gespeichertem Token
   let hfToken = '';
   try { hfToken = localStorage.getItem('nackt_hf_token') || ''; } catch (e) {}
   const hfJwtCache = {};
+  function useToken() { return !!hfToken && authMode !== 'anon'; }
+  function bucket() { return quotaBuckets[useToken() ? 'token' : 'anon']; }
 
   const BREAST_OPEN = { petite: ', petite slim body, very small breasts', small: ', small breasts', medium: ', medium breasts', large: ', large breasts', huge: ', big huge breasts' };
   const BREAST_SAFE = { petite: ', petite, slim body, small chest', small: ', small chest, slim body', medium: ', medium chest', large: ', large chest', huge: ', very large chest' };
@@ -324,33 +326,68 @@
 
   async function gradioCall(host, fn, args, timeoutMs, sign) {
     const q = sign ? ('?__sign=' + encodeURIComponent(sign)) : '';
-    const r = await fetch(host + '/gradio_api/call/' + fn + q, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: args }),
-    });
+    let r;
+    try {
+      r = await spaceFetch(host + '/gradio_api/call/' + fn + q, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: args }),
+      });
+    } catch (e) { throw new Error('Keine Verbindung zum KI-Server'); }
     if (!r.ok) throw new Error('KI-Dienst antwortet nicht (' + r.status + ')');
-    const j = await r.json();
+    let j; try { j = await r.json(); } catch (e) { throw new Error('KI-Dienst hat unverständlich geantwortet'); }
     if (!j || !j.event_id) throw new Error('KI-Dienst hat den Auftrag nicht angenommen');
     const ctl = new AbortController();
     const timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 300000);
     try {
-      const s = await fetch(host + '/gradio_api/call/' + fn + '/' + j.event_id + q, { signal: ctl.signal });
+      const s = await spaceFetch(host + '/gradio_api/call/' + fn + '/' + j.event_id + q, { signal: ctl.signal });
       const text = await s.text();
       return parseGradioSSE(text);
+    } catch (e) {
+      if (e && (e.name === 'AbortError' || /aborted|abort/i.test(String(e.message || '')))) throw new Error('Zeitüberschreitung (KI hat zu lange gebraucht)');
+      throw new Error('Verbindung zur KI abgebrochen');
     } finally { clearTimeout(timer); }
   }
 
-  // Optionaler Hugging-Face-Token: wie beim offiziellen Gradio-Client wird ein
-  // Space-JWT geholt und als ?__sign= mitgeschickt -> Quota zählt aufs HF-Konto (5 Min/Tag).
+  // Optionaler Hugging-Face-Token - genau wie beim offiziellen Gradio-Client:
+  // 1) Authorization-Header an den Space (Upload + Auftrag + Antwort-Stream)
+  // 2) Space-JWT als ?__sign= an den Auftrag
+  // -> ZeroGPU-Guthaben zählt aufs HF-Konto (5 Min/Tag) statt auf die IP (2 Min/Tag).
+  function hfAuthHeaders(extra) {
+    const h = Object.assign({}, extra || {});
+    if (useToken()) h['Authorization'] = 'Bearer ' + hfToken;
+    return h;
+  }
+  async function spaceFetch(url, opts) {
+    opts = opts || {};
+    if (!useToken()) return fetch(url, opts);
+    try {
+      return await fetch(url, Object.assign({}, opts, { headers: hfAuthHeaders(opts.headers) }));
+    } catch (e) {
+      // Falls der Header die Anfrage stört, ohne Token nochmal versuchen
+      const retry = Object.assign({}, opts);
+      if (opts.headers) retry.headers = Object.assign({}, opts.headers);
+      return fetch(url, retry);
+    }
+  }
   async function spaceSign(sp) {
-    if (!hfToken || !sp.id) return '';
-    if (hfJwtCache[sp.id] !== undefined) return hfJwtCache[sp.id];
+    if (!useToken() || !sp.id) return '';
+    const key = 't:' + sp.id;
+    if (hfJwtCache[key] !== undefined) return hfJwtCache[key];
     try {
       const r = await fetch('https://huggingface.co/api/spaces/' + sp.id + '/jwt', { headers: { Authorization: 'Bearer ' + hfToken } });
-      if (!r.ok) { hfJwtCache[sp.id] = ''; return ''; }
+      if (!r.ok) { hfJwtCache[key] = ''; return ''; }
       const j = await r.json();
-      hfJwtCache[sp.id] = (j && j.token) || '';
-    } catch (e) { hfJwtCache[sp.id] = ''; }
-    return hfJwtCache[sp.id];
+      hfJwtCache[key] = (j && j.token) || '';
+    } catch (e) { hfJwtCache[key] = ''; }
+    return hfJwtCache[key];
+  }
+  // Token wirklich prüfen: /api/whoami-v2 sagt, ob Hugging Face ihn kennt.
+  async function checkHfToken(tok) {
+    try {
+      const r = await fetch('https://huggingface.co/api/whoami-v2', { headers: { Authorization: 'Bearer ' + tok } });
+      if (r.ok) { const j = await r.json(); return { ok: true, name: j.name || j.fullname || 'HF-Konto' }; }
+      if (r.status === 401 || r.status === 403) return { ok: false, bad: true };
+      return { ok: false };
+    } catch (e) { return { ok: false }; }
   }
 
   function quotaMsFromText(t) {
@@ -360,13 +397,15 @@
     return 0;
   }
   function noteQuotaError(msg) {
-    const m = /\((\d+)s requested vs\. (\d+)s left\)/i.exec(msg);
-    if (m) qwenQuota.left = Number(m[2]);
+    const b = bucket();
+    const m = /\((\d+)s requested vs\. (-?\d+)s left\)/i.exec(msg);
+    if (m) b.left = Math.max(0, Number(m[2]));
     const rr = /Try again in ([0-9:]+)/i.exec(msg);
-    if (rr) { qwenQuota.resetIn = rr[1]; qwenQuota.until = Date.now() + quotaMsFromText(rr[1]); }
+    if (rr) { b.resetIn = rr[1]; b.until = Date.now() + quotaMsFromText(rr[1]); }
   }
   function resetQuotaIfExpired() {
-    if (qwenQuota.until && Date.now() >= qwenQuota.until) { qwenQuota.left = null; qwenQuota.until = 0; qwenQuota.resetIn = null; }
+    const b = bucket();
+    if (b.until && Date.now() >= b.until) { b.left = null; b.until = 0; b.resetIn = null; }
   }
 
   async function spaceUpload(host, dataUrl) {
@@ -374,7 +413,7 @@
     const ext = (blob.type === 'image/png') ? 'png' : 'jpg';
     const fd = new FormData();
     fd.append('files', blob, 'foto.' + ext);
-    const r = await fetch(host + '/gradio_api/upload', { method: 'POST', body: fd });
+    const r = await spaceFetch(host + '/gradio_api/upload', { method: 'POST', body: fd });
     if (!r.ok) throw new Error('Upload fehlgeschlagen (' + r.status + ')');
     const paths = await r.json();
     const p = Array.isArray(paths) ? paths[0] : paths;
@@ -425,7 +464,7 @@
   async function qwenCpuUndress(dataUrl) {
     const file = await spaceUpload(QWEN_CPU_HOST, dataUrl);
     const args = [qwenPromptOpen(state.options), QWEN_CPU_NEG, file, QWEN_CPU_MODEL, 'Auto (match input, max 512px)', 4, 2.5, 3, -1];
-    const res = await gradioCall(QWEN_CPU_HOST, 'infer', args, 900000);
+    const res = await gradioCall(QWEN_CPU_HOST, 'infer', args, 7200000);
     if (res.error) {
       const msg = String(res.error.error || res.error.title || res.error.message || 'Fehler');
       throw new Error(msg);
@@ -464,20 +503,32 @@
   }
 
   async function qwenUndress(dataUrl) {
-    resetQuotaIfExpired();
-    if (qwenQuota.left != null && qwenQuota.left < 60) { const e = new Error('Qwen-Tagesguthaben alle'); e.quota = true; throw e; }
-    let lastErr = null;
-    for (const sp of QWEN_SPACES) {
-      if (qwenQuota.left != null && qwenQuota.left < sp.cost) continue;
-      try {
-        const prompt = sp.kind === 'open' ? qwenPromptOpen(state.options) : qwenPromptSafe(state.options);
-        if (sp.api && sp.api !== 'bluebuff') return await runInferSpace(sp, dataUrl, prompt);
-        return await runQwenSpace(sp, dataUrl, prompt, sp.kind === 'open' ? null : QWEN_SAFE_ALT);
-      } catch (e) {
-        lastErr = e;
-        if (e.quota && qwenQuota.left != null && qwenQuota.left < 60) break;
+    let lastErr = null, quotaHit = false;
+    // Erst mit Token (Konto-Guthaben, 5 Min/Tag), danach anonym (IP-Guthaben, 2 Min/Tag) - so wird beides genutzt.
+    const modes = hfToken ? ['token', 'anon'] : ['anon'];
+    for (const mode of modes) {
+      authMode = (mode === 'anon') ? 'anon' : null;
+      resetQuotaIfExpired();
+      const b = bucket();
+      if (b.left != null && b.left < 60) { quotaHit = true; continue; }
+      for (const sp of QWEN_SPACES) {
+        if (b.left != null && b.left < sp.cost) { quotaHit = true; continue; }
+        try {
+          const prompt = sp.kind === 'open' ? qwenPromptOpen(state.options) : qwenPromptSafe(state.options);
+          const img = (sp.api && sp.api !== 'bluebuff')
+            ? await runInferSpace(sp, dataUrl, prompt)
+            : await runQwenSpace(sp, dataUrl, prompt, sp.kind === 'open' ? null : QWEN_SAFE_ALT);
+          authMode = null;
+          return img;
+        } catch (e) {
+          lastErr = e;
+          if (e.quota) quotaHit = true;
+          if (e.quota && b.left != null && b.left < 60) break;
+        }
       }
     }
+    authMode = null;
+    if (quotaHit && (!lastErr || !lastErr.quota)) { const e = new Error('Qwen-Guthaben alle'); e.quota = true; throw e; }
     throw lastErr || new Error('Qwen-KI nicht erreichbar');
   }
 
@@ -867,7 +918,7 @@
     const stages = {
       prep: 'Foto wird vorbereitet …',
       qwen: 'Qwen 2511 (beste KI) macht das Foto nackt …',
-      qwenCpu: 'Qwen 2511 CPU (unbegrenzt, dauert etwas länger) …',
+      qwenCpu: 'Qwen 2511 CPU (unbegrenzt, dauert ~1–1,5 Std. – Bildschirm anlassen) …',
       legacyUpload: 'MyIMG (Fallback): Foto wird hochgeladen …',
       segment: 'MyIMG (Fallback): KI erkennt die Kleidung …',
       mask: 'MyIMG (Fallback): Maske wird gebaut …',
@@ -990,11 +1041,12 @@
     let s = '';
     if (done) s += '<b>' + done + ' fertig</b>';
     if (errs) s += (s ? ' · ' : '') + '<span style="color:var(--err)">' + errs + ' Fehler</span>';
-    resetQuotaIfExpired();
-    if (qwenQuota.left != null) {
-      const qm = Math.floor(qwenQuota.left / 60), qs = qwenQuota.left % 60;
-      s += (s ? ' · ' : '') + 'Qwen-Guthaben: ' + (qm ? qm + ' Min ' : '') + qs + ' s';
-      if (qwenQuota.resetIn) s += ' · neu in ' + qwenQuota.resetIn;
+    if (authMode === null) resetQuotaIfExpired();
+    const qb = bucket();
+    if (qb.left != null) {
+      const qm = Math.floor(qb.left / 60), qs = qb.left % 60;
+      s += (s ? ' · ' : '') + 'Qwen-Guthaben' + (useToken() ? ' (Token)' : '') + ': ' + (qm ? qm + ' Min ' : '') + qs + ' s';
+      if (qb.resetIn) s += ' · neu in ' + qb.resetIn;
     }
     if (guest.credits !== null && guest.credits !== undefined && state.photos.some(function (p) { return p.engine === 'myimg'; })) {
       const per = state.options.upscale !== 'off' ? 20 : 10;
@@ -1158,19 +1210,58 @@
   const hfTokInput = document.getElementById('hfTokenInput');
   const hfTokBtn = document.getElementById('hfTokenSave');
   const hfTokHint = document.getElementById('hfTokenHint');
+  const hfTokState = { checking: false, name: '', bad: false, unknown: false };
   function renderHfHint() {
     if (!hfTokHint) return;
-    hfTokHint.textContent = hfToken ? 'Token gespeichert – Qwen läuft über dein HF-Konto (5 Min/Tag).' : 'Ohne Token: 2 Min Qwen pro Tag & Gerät.';
+    if (!hfToken) { hfTokHint.textContent = 'Ohne Token: 2 Min Qwen pro Tag & Gerät.'; hfTokHint.style.color = ''; return; }
+    if (hfTokState.checking) { hfTokHint.textContent = 'Token wird geprüft …'; hfTokHint.style.color = ''; return; }
+    if (hfTokState.bad) {
+      hfTokHint.textContent = '✗ Diesen Token kennt Hugging Face nicht (abgelehnt) – bitte auf huggingface.co/settings/tokens einen neuen erzeugen (Typ „Read“) und nochmal einfügen. Solange läuft Qwen ohne Konto weiter.';
+      hfTokHint.style.color = 'var(--err)';
+      return;
+    }
+    if (hfTokState.name) {
+      hfTokHint.textContent = '✓ Token gilt für ' + hfTokState.name + ' – Qwen läuft über dein HF-Konto (5 Min/Tag = ca. 5 Bilder).';
+      hfTokHint.style.color = '';
+      return;
+    }
+    hfTokHint.textContent = 'Token gespeichert – konnte nicht geprüft werden (kein Netz?). Qwen nutzt ihn trotzdem (5 Min/Tag).';
+    hfTokHint.style.color = '';
+  }
+  async function applyHfToken(raw) {
+    hfToken = (raw || '').trim();
+    try { if (hfToken) localStorage.setItem('nackt_hf_token', hfToken); else localStorage.removeItem('nackt_hf_token'); } catch (e) {}
+    for (const k in hfJwtCache) delete hfJwtCache[k];
+    quotaBuckets.token.left = null; quotaBuckets.token.until = 0; quotaBuckets.token.resetIn = null;
+    hfTokState.name = ''; hfTokState.bad = false; hfTokState.unknown = false;
+    hfTokState.checking = !!hfToken;
+    renderHfHint(); renderStatus();
+    if (!hfToken) return;
+    const w = await checkHfToken(hfToken);
+    hfTokState.checking = false;
+    if (w.ok) hfTokState.name = w.name; else if (w.bad) hfTokState.bad = true; else hfTokState.unknown = true;
+    renderHfHint(); renderStatus();
   }
   if (hfTokInput) hfTokInput.value = hfToken;
   renderHfHint();
-  if (hfTokBtn) hfTokBtn.addEventListener('click', function () {
-    hfToken = (hfTokInput.value || '').trim();
-    try { if (hfToken) localStorage.setItem('nackt_hf_token', hfToken); else localStorage.removeItem('nackt_hf_token'); } catch (e) {}
-    for (const k in hfJwtCache) delete hfJwtCache[k];
-    qwenQuota.left = null; qwenQuota.until = 0; qwenQuota.resetIn = null;
-    renderHfHint(); renderStatus();
-  });
+  if (hfTokBtn) hfTokBtn.addEventListener('click', function () { applyHfToken(hfTokInput ? hfTokInput.value : ''); });
+  if (hfTokInput) {
+    hfTokInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyHfToken(hfTokInput.value); } });
+    let tokTimer = null;
+    hfTokInput.addEventListener('input', function () {
+      clearTimeout(tokTimer);
+      const v = (hfTokInput.value || '').trim();
+      if (/^hf_[A-Za-z0-9]{20,}$/.test(v) && v !== hfToken) tokTimer = setTimeout(function () { applyHfToken(v); }, 600);
+    });
+  }
+  if (hfToken) {
+    hfTokState.checking = true; renderHfHint();
+    checkHfToken(hfToken).then(function (w) {
+      hfTokState.checking = false;
+      if (w.ok) hfTokState.name = w.name; else if (w.bad) hfTokState.bad = true; else hfTokState.unknown = true;
+      renderHfHint();
+    });
+  }
 
   render();
 })();
