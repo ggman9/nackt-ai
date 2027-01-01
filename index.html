@@ -216,6 +216,14 @@
           <button class="pill" type="button" data-v="off" aria-pressed="true">Aus</button>
         </div>
       </div>
+      <div class="opt-row">
+        <div class="opt-label">Mehr Qwen-Bilder: Hugging-Face-Token (kostenloser Account → 5 statt 2 Min/Tag). Token auf huggingface.co/settings/tokens kopieren.</div>
+        <div style="display:flex;gap:8px">
+          <input id="hfTokenInput" type="password" placeholder="hf_..." autocomplete="off" style="flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--card-brd);background:rgba(255,255,255,.05);color:var(--txt);font:inherit;font-size:13px">
+          <button class="pill" id="hfTokenSave" type="button">Speichern</button>
+        </div>
+        <div class="hint" id="hfTokenHint" style="margin-top:6px"></div>
+      </div>
     </details>
   </section>
 
@@ -231,8 +239,8 @@
   <footer>
     Kostenlos, ohne Anmeldung und ohne Speicherplatz: Diese Seite hat kein Konto und keine Datenbank.
     Deine Fotos gehen direkt aus deinem Browser an den KI-Dienst und werden nirgends auf dieser Seite abgelegt.
-    <b>Neue KI:</b> Qwen-Image-Edit 2511 (über kostenlose Hugging-Face-Spaces, ca. 12–50 s pro Bild, Tages-Gratiskontingent je Gerät).
-    Ist das Kontingent leer, springt automatisch MyIMG als Fallback ein.
+    <b>Neue KI:</b> Qwen-Image-Edit 2511 (kostenlose Hugging-Face-Spaces, ca. 12–50 s pro Bild). Gratis-Guthaben: 2 Min/Tag pro Gerät (mit HF-Token 5 Min) – zuerst werden die günstigen 60-s-Spaces genutzt, damit möglichst viele Bilder gehen.
+    Ist das Qwen-Guthaben leer, macht automatisch Qwen-CPU (unbegrenzt, langsamer) weiter; MyIMG bleibt letzter Fallback.
     Schließt du die Seite, sind sie aus der Liste verschwunden.
   </footer>
 </div>
@@ -257,13 +265,28 @@
   //  (gleiche Technik wie photoeditorai.io – Prompt-Edit, Pose/Gesicht
   //   bleiben erhalten, 1024 px, ohne Anmeldung, CORS erlaubt)
   // ================================================================
+  // Reihenfolge = beste Quote zuerst: die 60-s-Spaces verbrauchen halb so viel
+  // ZeroGPU-Guthaben wie die 120-s-Spaces (xlarge). cost = Quota-Sekunden pro Bild.
+  // api: 'bluebuff' = eigener edit_image-Endpunkt, sonst Standard-Gradio /infer.
   const QWEN_SPACES = [
-    { host: 'https://bluebuff-qwen-image-edit-2511-loras-fast.hf.space', kind: 'open' },
-    { host: 'https://prithivmlmods-qwen-image-edit-2511-loras-fast.hf.space', kind: 'guard' },
-    { host: 'https://neoleolp-qwen-image-edit-2511-loras-fast.hf.space', kind: 'guard' },
-    { host: 'https://zenx566-qwen-image-edit-2511-loras-fast.hf.space', kind: 'guard' },
+    { id: 'linoyts/Qwen-Image-Edit-2511-Fast', host: 'https://linoyts-qwen-image-edit-2511-fast.hf.space', api: 'linoyts', kind: 'open', cost: 60 },
+    { id: 'jt65/Qwen-Image-Edit-2511-LoRA-nsfw', host: 'https://jt65-qwen-image-edit-2511-lora-nsfw.hf.space', api: 'jt65', kind: 'open', cost: 60 },
+    { id: 'multimodalart/Qwen-Image-Edit-Fast', host: 'https://multimodalart-qwen-image-edit-fast.hf.space', api: 'mmart', kind: 'open', cost: 60 },
+    { id: 'BlueBuff/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://bluebuff-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'open', cost: 120 },
+    { id: 'prithivMLmods/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://prithivmlmods-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'guard', cost: 120 },
+    { id: 'NeoLeoLP/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://neoleolp-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'guard', cost: 120 },
+    { id: 'Zenx566/Qwen-Image-Edit-2511-LoRAs-Fast', host: 'https://zenx566-qwen-image-edit-2511-loras-fast.hf.space', api: 'bluebuff', kind: 'guard', cost: 120 },
   ];
-  let qwenQuotaHit = false;
+  // Unbegrenzter Fallback: Qwen-Image-Edit auf CPU (kein ZeroGPU-Guthaben, langsamer, ~512 px)
+  const QWEN_CPU_HOST = 'https://werecooking-qwen-image-edit-cpu.hf.space';
+  const QWEN_CPU_NEG = 'worst quality, low quality, blurry, watermark, text, signature, jpeg artifacts';
+  const QWEN_CPU_MODEL = 'Rapid-AIO-v23 Q3 (edit)';
+
+  // ZeroGPU-Guthaben: anonym 2 Min/Tag (Reset 24 h nach dem 1. Bild), mit HF-Token 5 Min/Tag.
+  const qwenQuota = { left: null, until: 0, resetIn: null };
+  let hfToken = '';
+  try { hfToken = localStorage.getItem('nackt_hf_token') || ''; } catch (e) {}
+  const hfJwtCache = {};
 
   const BREAST_OPEN = { petite: ', petite slim body, very small breasts', small: ', small breasts', medium: ', medium breasts', large: ', large breasts', huge: ', big huge breasts' };
   const BREAST_SAFE = { petite: ', petite, slim body, small chest', small: ', small chest, slim body', medium: ', medium chest', large: ', large chest', huge: ', very large chest' };
@@ -292,15 +315,16 @@
       else if (line.indexOf('data:') === 0) {
         const dataStr = line.slice(5).trim();
         let parsed; try { parsed = JSON.parse(dataStr); } catch (e) { continue; }
-        if (ev === 'error') return { error: parsed };
+        if (ev === 'error') return { error: parsed || { error: 'KI-Fehler' } };
         if (ev === 'complete') return { data: parsed };
       }
     }
     return { error: { error: 'Keine Antwort von der KI' } };
   }
 
-  async function gradioCall(host, fn, args, timeoutMs) {
-    const r = await fetch(host + '/gradio_api/call/' + fn, {
+  async function gradioCall(host, fn, args, timeoutMs, sign) {
+    const q = sign ? ('?__sign=' + encodeURIComponent(sign)) : '';
+    const r = await fetch(host + '/gradio_api/call/' + fn + q, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: args }),
     });
     if (!r.ok) throw new Error('KI-Dienst antwortet nicht (' + r.status + ')');
@@ -309,20 +333,117 @@
     const ctl = new AbortController();
     const timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 300000);
     try {
-      const s = await fetch(host + '/gradio_api/call/' + fn + '/' + j.event_id, { signal: ctl.signal });
+      const s = await fetch(host + '/gradio_api/call/' + fn + '/' + j.event_id + q, { signal: ctl.signal });
       const text = await s.text();
       return parseGradioSSE(text);
     } finally { clearTimeout(timer); }
   }
 
+  // Optionaler Hugging-Face-Token: wie beim offiziellen Gradio-Client wird ein
+  // Space-JWT geholt und als ?__sign= mitgeschickt -> Quota zählt aufs HF-Konto (5 Min/Tag).
+  async function spaceSign(sp) {
+    if (!hfToken || !sp.id) return '';
+    if (hfJwtCache[sp.id] !== undefined) return hfJwtCache[sp.id];
+    try {
+      const r = await fetch('https://huggingface.co/api/spaces/' + sp.id + '/jwt', { headers: { Authorization: 'Bearer ' + hfToken } });
+      if (!r.ok) { hfJwtCache[sp.id] = ''; return ''; }
+      const j = await r.json();
+      hfJwtCache[sp.id] = (j && j.token) || '';
+    } catch (e) { hfJwtCache[sp.id] = ''; }
+    return hfJwtCache[sp.id];
+  }
+
+  function quotaMsFromText(t) {
+    const p = String(t || '').split(':').map(Number);
+    if (p.length === 3 && p.every(function (x) { return !isNaN(x); })) return ((p[0] * 60 + p[1]) * 60 + p[2]) * 1000;
+    if (p.length === 2 && p.every(function (x) { return !isNaN(x); })) return (p[0] * 60 + p[1]) * 1000;
+    return 0;
+  }
+  function noteQuotaError(msg) {
+    const m = /\((\d+)s requested vs\. (\d+)s left\)/i.exec(msg);
+    if (m) qwenQuota.left = Number(m[2]);
+    const rr = /Try again in ([0-9:]+)/i.exec(msg);
+    if (rr) { qwenQuota.resetIn = rr[1]; qwenQuota.until = Date.now() + quotaMsFromText(rr[1]); }
+  }
+  function resetQuotaIfExpired() {
+    if (qwenQuota.until && Date.now() >= qwenQuota.until) { qwenQuota.left = null; qwenQuota.until = 0; qwenQuota.resetIn = null; }
+  }
+
+  async function spaceUpload(host, dataUrl) {
+    const blob = dataUrlToBlob(dataUrl);
+    const ext = (blob.type === 'image/png') ? 'png' : 'jpg';
+    const fd = new FormData();
+    fd.append('files', blob, 'foto.' + ext);
+    const r = await fetch(host + '/gradio_api/upload', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error('Upload fehlgeschlagen (' + r.status + ')');
+    const paths = await r.json();
+    const p = Array.isArray(paths) ? paths[0] : paths;
+    if (!p) throw new Error('Upload ohne Pfad');
+    return { path: p, meta: { _type: 'gradio.FileData' }, orig_name: 'foto.' + ext, mime_type: blob.type || 'image/jpeg' };
+  }
+
+  function pickImageFromData(data, host) {
+    let found = null;
+    function walk(v, depth) {
+      if (found || depth > 6 || v == null) return;
+      if (typeof v === 'string') {
+        if (/^data:image\//.test(v) || /^https?:\/\//.test(v)) { found = v; return; }
+        return;
+      }
+      if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+      if (typeof v === 'object') {
+        if (typeof v.url === 'string' && v.url) { found = v.url; if (/gradio_api\/file=|^data:image|\.(png|jpe?g|webp)/i.test(v.url)) return; found = null; }
+        if (v.image) walk(v.image, depth + 1);
+        if (!found && typeof v.path === 'string' && /^\/tmp\/gradio\//.test(v.path)) { found = host + '/gradio_api/file=' + v.path; return; }
+      }
+    }
+    walk(data, 0);
+    return found;
+  }
+
+  // Die neuen schnellen Spaces: Standard-Gradio /infer (60-s-Quota statt 120 s)
+  async function runInferSpace(sp, dataUrl, prompt) {
+    const sign = await spaceSign(sp);
+    const file = await spaceUpload(sp.host, dataUrl);
+    const seed = Math.floor(Math.random() * 2147483000);
+    let args;
+    if (sp.api === 'linoyts') args = [[{ image: file, caption: null }], prompt, seed, false, 1.0, 4, null, null, false];
+    else if (sp.api === 'jt65') args = [[{ image: file, caption: null }], prompt, '', seed, false, 1.0, 4, 1024, 1024, true];
+    else args = [file, prompt, seed, false, 1.0, 8, false];
+    const res = await gradioCall(sp.host, 'infer', args, 300000, sign);
+    if (res.error) {
+      const msg = String(res.error.error || res.error.title || res.error.message || 'Fehler');
+      if (/quota/i.test(msg)) { noteQuotaError(msg); const e = new Error('Qwen-Guthaben alle'); e.quota = true; throw e; }
+      throw new Error(msg);
+    }
+    const img = pickImageFromData(res.data, sp.host);
+    if (img) return img;
+    throw new Error('KI hat kein Bild zurückgegeben');
+  }
+
+  // Unbegrenzte CPU-Variante (kein Guthaben): Qwen Rapid-NSFW v23, ~512 px, dauert länger
+  async function qwenCpuUndress(dataUrl) {
+    const file = await spaceUpload(QWEN_CPU_HOST, dataUrl);
+    const args = [qwenPromptOpen(state.options), QWEN_CPU_NEG, file, QWEN_CPU_MODEL, 'Auto (match input, max 512px)', 4, 2.5, 3, -1];
+    const res = await gradioCall(QWEN_CPU_HOST, 'infer', args, 900000);
+    if (res.error) {
+      const msg = String(res.error.error || res.error.title || res.error.message || 'Fehler');
+      throw new Error(msg);
+    }
+    const img = pickImageFromData(res.data, QWEN_CPU_HOST);
+    if (img) return img;
+    throw new Error('CPU-KI hat kein Bild zurückgegeben');
+  }
+
   async function runQwenSpace(sp, dataUrl, prompt, altPrompt) {
     const o = state.options;
+    const sign = await spaceSign(sp);
     const args = [JSON.stringify([dataUrl]), prompt, 'Light-Migration', Math.floor(Math.random() * 2147483000), true, 2.5, 8];
     if (sp.kind === 'open') args.push(false, true, o.skinDetail === 'on', o.detailDown === 'on');
-    let res = await gradioCall(sp.host, 'edit_image', args, 300000);
+    let res = await gradioCall(sp.host, 'edit_image', args, 300000, sign);
     if (res.error) {
       const msg = String(res.error.error || res.error.title || 'Fehler');
-      if (/quota/i.test(msg)) { const e = new Error('Tages-Quota der Qwen-KI aufgebraucht'); e.quota = true; throw e; }
+      if (/quota/i.test(msg)) { noteQuotaError(msg); const e = new Error('Qwen-Tagesguthaben alle'); e.quota = true; throw e; }
       throw new Error(msg);
     }
     const out = (res.data && res.data[0]) || {};
@@ -330,8 +451,11 @@
     if (altPrompt) {
       const args2 = [JSON.stringify([dataUrl]), altPrompt, 'Light-Migration', Math.floor(Math.random() * 2147483000), true, 2.5, 8];
       if (sp.kind === 'open') args2.push(false, true, o.skinDetail === 'on', o.detailDown === 'on');
-      const res2 = await gradioCall(sp.host, 'edit_image', args2, 300000);
-      if (!res2.error) {
+      const res2 = await gradioCall(sp.host, 'edit_image', args2, 300000, sign);
+      if (res2.error) {
+        const msg2 = String(res2.error.error || res2.error.title || 'Fehler');
+        if (/quota/i.test(msg2)) noteQuotaError(msg2);
+      } else {
         const out2 = (res2.data && res2.data[0]) || {};
         if (out2.status === 'success' && out2.image) return out2.image;
       }
@@ -340,15 +464,18 @@
   }
 
   async function qwenUndress(dataUrl) {
-    if (qwenQuotaHit) { const e = new Error('Tages-Quota der Qwen-KI aufgebraucht'); e.quota = true; throw e; }
+    resetQuotaIfExpired();
+    if (qwenQuota.left != null && qwenQuota.left < 60) { const e = new Error('Qwen-Tagesguthaben alle'); e.quota = true; throw e; }
     let lastErr = null;
     for (const sp of QWEN_SPACES) {
+      if (qwenQuota.left != null && qwenQuota.left < sp.cost) continue;
       try {
         const prompt = sp.kind === 'open' ? qwenPromptOpen(state.options) : qwenPromptSafe(state.options);
+        if (sp.api && sp.api !== 'bluebuff') return await runInferSpace(sp, dataUrl, prompt);
         return await runQwenSpace(sp, dataUrl, prompt, sp.kind === 'open' ? null : QWEN_SAFE_ALT);
       } catch (e) {
         lastErr = e;
-        if (e.quota) { qwenQuotaHit = true; break; }
+        if (e.quota && qwenQuota.left != null && qwenQuota.left < 60) break;
       }
     }
     throw lastErr || new Error('Qwen-KI nicht erreichbar');
@@ -740,6 +867,7 @@
     const stages = {
       prep: 'Foto wird vorbereitet …',
       qwen: 'Qwen 2511 (beste KI) macht das Foto nackt …',
+      qwenCpu: 'Qwen 2511 CPU (unbegrenzt, dauert etwas länger) …',
       legacyUpload: 'MyIMG (Fallback): Foto wird hochgeladen …',
       segment: 'MyIMG (Fallback): KI erkennt die Kleidung …',
       mask: 'MyIMG (Fallback): Maske wird gebaut …',
@@ -752,9 +880,10 @@
     const set = function (s) { photo.stage = stages[s] || s; renderStatus(); renderItemStage(photo); };
     try {
       let resultBlob = null, resultType = 'image/png';
+      let dataUrl = null;
       try {
         set('prep');
-        const dataUrl = await prepareQwenInput(photo.file);
+        dataUrl = await prepareQwenInput(photo.file);
         set('qwen');
         const imgDataUrl = await qwenUndress(dataUrl);
         resultBlob = dataUrlToBlob(imgDataUrl);
@@ -762,6 +891,18 @@
         photo.engine = 'qwen';
       } catch (qe) {
         photo.qwenError = (qe && qe.message) || 'Qwen nicht verfügbar';
+      }
+      if (!resultBlob && dataUrl) {
+        // ---------- unbegrenzter Fallback: Qwen auf CPU (kein Guthaben, langsamer) ----------
+        try {
+          set('qwenCpu');
+          const cpuImg = await qwenCpuUndress(dataUrl);
+          resultBlob = dataUrlToBlob(cpuImg);
+          resultType = resultBlob.type || 'image/png';
+          photo.engine = 'qwen'; photo.qwenCpu = true;
+        } catch (ce) {
+          photo.qwenError = (photo.qwenError ? photo.qwenError + ' · ' : '') + 'CPU: ' + ((ce && ce.message) || 'nicht erreichbar');
+        }
       }
       if (!resultBlob) {
         // ---------- alter Weg als Fallback: MyIMG (inkl. Segmentierung + Pose-Lock) ----------
@@ -849,6 +990,12 @@
     let s = '';
     if (done) s += '<b>' + done + ' fertig</b>';
     if (errs) s += (s ? ' · ' : '') + '<span style="color:var(--err)">' + errs + ' Fehler</span>';
+    resetQuotaIfExpired();
+    if (qwenQuota.left != null) {
+      const qm = Math.floor(qwenQuota.left / 60), qs = qwenQuota.left % 60;
+      s += (s ? ' · ' : '') + 'Qwen-Guthaben: ' + (qm ? qm + ' Min ' : '') + qs + ' s';
+      if (qwenQuota.resetIn) s += ' · neu in ' + qwenQuota.resetIn;
+    }
     if (guest.credits !== null && guest.credits !== undefined && state.photos.some(function (p) { return p.engine === 'myimg'; })) {
       const per = state.options.upscale !== 'off' ? 20 : 10;
       const left = Math.floor((guest.credits + 10) / per); // +10: the first undress of a fresh session is free
@@ -918,7 +1065,7 @@
         card.appendChild(actions);
         const tip = document.createElement('div');
         tip.className = 'hint'; tip.style.marginTop = '8px';
-        tip.textContent = (p.engine === 'qwen' ? 'Qwen 2511 (beste KI). ' : (p.engine === 'myimg' ? 'MyIMG. ' : '')) + (p.enhanced ? 'Hochskaliert. ' : '') + (p.poseLocked ? 'Pose beibehalten: nur die Kleidung wurde ersetzt. ' : '') + 'iPhone: Über „Teilen“ → „Bild sichern“ landet es direkt in deinen Fotos.';
+        tip.textContent = (p.engine === 'qwen' ? (p.qwenCpu ? 'Qwen 2511 CPU (unbegrenzt). ' : 'Qwen 2511 (beste KI). ') : (p.engine === 'myimg' ? 'MyIMG. ' : '')) + (p.enhanced ? 'Hochskaliert. ' : '') + (p.poseLocked ? 'Pose beibehalten: nur die Kleidung wurde ersetzt. ' : '') + 'iPhone: Über „Teilen“ → „Bild sichern“ landet es direkt in deinen Fotos.';
         card.appendChild(tip);
         if (p.enhanceError) {
           const ee = document.createElement('div');
@@ -1006,6 +1153,24 @@
   });
 
   el.goBtn.addEventListener('click', () => runAll());
+
+  // Optionaler HF-Token
+  const hfTokInput = document.getElementById('hfTokenInput');
+  const hfTokBtn = document.getElementById('hfTokenSave');
+  const hfTokHint = document.getElementById('hfTokenHint');
+  function renderHfHint() {
+    if (!hfTokHint) return;
+    hfTokHint.textContent = hfToken ? 'Token gespeichert – Qwen läuft über dein HF-Konto (5 Min/Tag).' : 'Ohne Token: 2 Min Qwen pro Tag & Gerät.';
+  }
+  if (hfTokInput) hfTokInput.value = hfToken;
+  renderHfHint();
+  if (hfTokBtn) hfTokBtn.addEventListener('click', function () {
+    hfToken = (hfTokInput.value || '').trim();
+    try { if (hfToken) localStorage.setItem('nackt_hf_token', hfToken); else localStorage.removeItem('nackt_hf_token'); } catch (e) {}
+    for (const k in hfJwtCache) delete hfJwtCache[k];
+    qwenQuota.left = null; qwenQuota.until = 0; qwenQuota.resetIn = null;
+    renderHfHint(); renderStatus();
+  });
 
   render();
 })();
